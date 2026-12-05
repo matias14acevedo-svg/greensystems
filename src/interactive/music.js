@@ -187,7 +187,49 @@ export function musicEngine() {
     hat(ctx, out, when, level, open = false) {
       noise(ctx, gainEnvelope(ctx, out, when, level, 0.002, 0, open ? 0.22 : 0.045), when, open ? 0.25 : 0.06, "highpass", 7500, 0.7);
     },
+    /** A marimba bar: a warm sine with a quick, bright overtone. */
+    marimba(ctx, out, when, midi, level, decay = 0.5) {
+      osc(ctx, gainEnvelope(ctx, out, when, level, 0.003, 0, decay), "sine", when, hz(midi), decay + 0.05);
+      osc(ctx, gainEnvelope(ctx, out, when, level * 0.3, 0.002, 0, decay * 0.25), "sine", when, hz(midi) * 3.9, decay * 0.25 + 0.05);
+    },
+    shaker(ctx, out, when, level) {
+      noise(ctx, gainEnvelope(ctx, out, when, level, 0.01, 0, 0.05), when, 0.07, "bandpass", 6500, 1.2);
+    },
+    /** A rimshot or a clock tick: a short high knock. */
+    rim(ctx, out, when, level) {
+      osc(ctx, gainEnvelope(ctx, out, when, level, 0.001, 0, 0.03), "triangle", when, 1700, 0.04);
+      noise(ctx, gainEnvelope(ctx, out, when, level * 0.5, 0.001, 0, 0.02), when, 0.03, "bandpass", 3500, 2);
+    },
+    /** A ride cymbal: a long, bright shimmer of noise with a faint bell. */
+    ride(ctx, out, when, level) {
+      noise(ctx, gainEnvelope(ctx, out, when, level, 0.002, 0, 0.5), when, 0.55, "bandpass", 7000, 0.9);
+      osc(ctx, gainEnvelope(ctx, out, when, level * 0.12, 0.002, 0, 0.3), "sine", when, 5200, 0.35);
+    },
+    /** A tom: a pitched drum hit, shorter than the timpani. */
+    tom(ctx, out, when, midi, level) {
+      const env = gainEnvelope(ctx, out, when, level, 0.003, 0, 0.45);
+      const node = osc(ctx, env, "sine", when, hz(midi) * 1.6, 0.5);
+      node.frequency.exponentialRampToValueAtTime(hz(midi), when + 0.06);
+      noise(ctx, gainEnvelope(ctx, out, when, level * 0.25, 0.002, 0, 0.08), when, 0.1, "lowpass", 900);
+    },
+    /** A cymbal swell or riser: filtered noise that grows until `when + length`, then stops. */
+    riser(ctx, out, when, length, level) {
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.0001, when);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, level), when + length);
+      gain.gain.exponentialRampToValueAtTime(0.0001, when + length + 0.06);
+      gain.connect(out);
+      noise(ctx, gain, when, length + 0.06, "highpass", 4000, 0.7);
+    },
+    /** Vinyl crackle: a few soft clicks over `length`, placed by the fixed seed. */
+    crackle(ctx, out, when, length, level, bar) {
+      for (let i = 0; i < 10; i += 1) {
+        const at = when + length * chance(bar, i, 11);
+        noise(ctx, gainEnvelope(ctx, out, at, level * (0.4 + 0.6 * chance(bar, i, 12)), 0.0008, 0, 0.008), at, 0.012, "highpass", 2500, 0.7);
+      }
+    },
   };
+  const JAZZ = ["Dm7", "G7", "Cmaj7", "A7"];
 
   // ── The tracks ─────────────────────────────────────────────────────────
   // `bar(play)` is called once per bar with `play = { ctx, out, t, beat, bar,
@@ -323,6 +365,170 @@ export function musicEngine() {
         for (let i = 0; i < 16; i += 1) {
           if (chance(bar % 4, i) < 0.62) ins.acid(ctx, out, t + (i * beat) / 4, scale(item, Math.floor(chance(bar % 4, i, 6) * 7) - 2, 3, true), beat / 4 * 0.9, 0.045, cutoff, chance(bar % 4, i, 7) < 0.25);
         }
+      },
+    },
+    corporate: {
+      bpm: 104, chords: ["C", "G", "Am", "F"], key: 0, minor: false, gain: 0.96,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // A bright piano riff in eighths over a warm pad, claps on two and four and a light shaker
+        ins.pad(ctx, out, t, [tone(item, 0, 3), tone(item, 1, 3), tone(item, 2, 3)], beat * 4, 0.025, { cutoff: 1200, attack: 0.3 });
+        [0, 2, 1, 2, 0, 2, 1, 2].forEach((index, i) => ins.piano(ctx, out, t + (i * beat) / 2, tone(item, index, 4), i % 2 ? 0.035 : 0.05, 1));
+        ins.bass(ctx, out, t, tone(item, 0, 2), beat * 1.8, 0.16);
+        ins.bass(ctx, out, t + beat * 2, tone(item, 0, 2), beat * 0.9, 0.14);
+        ins.bass(ctx, out, t + beat * 3, tone(item, 2, 1), beat * 0.9, 0.12);
+        ins.kick(ctx, out, t, 0.26);
+        ins.kick(ctx, out, t + beat * 2, 0.22);
+        ins.clap(ctx, out, t + beat, 0.08);
+        ins.clap(ctx, out, t + beat * 3, 0.08);
+        for (let i = 0; i < 16; i += 1) ins.shaker(ctx, out, t + (i * beat) / 4, i % 2 ? 0.012 : 0.02);
+        if (bar % 4 === 3) ins.bell(ctx, out, t + beat * 3.5, scale(item, 4, 5, false), 0.04, 1.2);
+      },
+    },
+    inspiring: {
+      bpm: 110, chords: ["C", "Am", "F", "G"], key: 0, minor: false, gain: 0.96,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // It builds over eight bars: the piano first, then strings, the beat, the hats and a rise into the next round
+        const phase = bar % 8;
+        [0, 1, 2, 4, 2, 1, 2, 4].forEach((index, i) => ins.piano(ctx, out, t + (i * beat) / 2, tone(item, index, 4), 0.045, 1.2));
+        ins.piano(ctx, out, t, tone(item, 0, 2), 0.08, 2.4);
+        if (phase >= 1) ins.pad(ctx, out, t, [tone(item, 0, 3), tone(item, 1, 3), tone(item, 2, 3)], beat * 4, 0.03, { cutoff: 1500, attack: 0.6 });
+        if (phase >= 2) {
+          ins.kick(ctx, out, t, 0.25);
+          ins.kick(ctx, out, t + beat * 2, 0.2);
+          ins.clap(ctx, out, t + beat, 0.07);
+          ins.clap(ctx, out, t + beat * 3, 0.07);
+          ins.bass(ctx, out, t, tone(item, 0, 2), beat * 3.6, 0.14);
+        }
+        if (phase >= 4) for (let i = 0; i < 8; i += 1) ins.hat(ctx, out, t + (i * beat) / 2, 0.025);
+        if (phase === 7) ins.riser(ctx, out, t, beat * 4, 0.035);
+        [1, 3].forEach((at, slot) => {
+          if (chance(bar, slot) < 0.6) ins.bell(ctx, out, t + at * beat, scale(item, 2 + Math.floor(chance(bar, slot, 13) * 4), 5, false), 0.035, 1.4);
+        });
+      },
+    },
+    ambient: {
+      bpm: 60, chords: ["Cmaj7", "Am7", "Fmaj7", "Gsus4"], key: 0, minor: false, gain: 1.37,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // No beat: slow pads, a soft low note and a few bells that ring for a long time
+        ins.pad(ctx, out, t, [tone(item, 0, 3), tone(item, 1, 3), tone(item, 2, 3), tone(item, 3, 4)], beat * 4, 0.04, { type: "triangle", cutoff: 1200, attack: 1.6 });
+        ins.pad(ctx, out, t, [tone(item, 0, 2)], beat * 4, 0.05, { type: "sine", cutoff: 400, attack: 1.2 });
+        [0.5, 1.75, 3].forEach((at, slot) => {
+          if (chance(bar, slot) < 0.55) ins.bell(ctx, out, t + at * beat, scale(item, Math.floor(chance(bar, slot, 8) * 7), 5, false), 0.03, 3);
+        });
+        if (bar % 2 === 1) ins.pad(ctx, out, t + beat * 2, [tone(item, 1, 5)], beat * 2, 0.012, { type: "sine", cutoff: 3000, attack: 1 });
+      },
+    },
+    lofi: {
+      bpm: 82, chords: ["Dm7", "G7", "Cmaj7", "Am7"], key: 0, minor: false, gain: 1.18,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // A dusty, swung beat: the offbeats come a little late, everything goes through a muffled filter
+        const muffle = lowpass(ctx, out, 1500);
+        const swing = (i) => t + (i * beat) / 2 + (i % 2 ? beat * 0.08 : 0);
+        for (const index of [0, 1, 2, 3]) ins.keys(ctx, muffle, t + beat * 0.02, tone(item, index, 3), beat * 1.6, 0.03);
+        for (const index of [0, 1, 2, 3]) ins.keys(ctx, muffle, swing(5), tone(item, index, 3), beat * 0.9, 0.022);
+        ins.kick(ctx, muffle, t, 0.3);
+        ins.kick(ctx, muffle, swing(5), 0.22);
+        ins.snare(ctx, muffle, t + beat, 0.07);
+        ins.snare(ctx, muffle, t + beat * 3, 0.07);
+        for (let i = 0; i < 8; i += 1) ins.hat(ctx, muffle, swing(i), i % 2 ? 0.02 : 0.03);
+        ins.bass(ctx, out, t, tone(item, 0, 2), beat * 1.5, 0.15);
+        ins.bass(ctx, out, t + beat * 2.5, tone(item, 2, 1), beat, 0.12);
+        if (chance(bar, 0) < 0.5) ins.keys(ctx, muffle, swing(3), scale(item, 2 + Math.floor(chance(bar, 1) * 4), 5, false), beat, 0.025);
+        ins.crackle(ctx, out, t, beat * 4, 0.05, bar);
+      },
+    },
+    jazz: {
+      bpm: 120, chords: JAZZ, key: 0, minor: false, gain: 1.14,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // A swing ride, the hi-hat foot on two and four, a walking bass and soft piano chords
+        const swung = beat * (2 / 3);
+        for (const at of [0, beat, beat + swung, beat * 2, beat * 3, beat * 3 + swung]) ins.ride(ctx, out, t + at, 0.035);
+        ins.hat(ctx, out, t + beat, 0.025);
+        ins.hat(ctx, out, t + beat * 3, 0.025);
+        // Walking bass: root, third, fifth and a half step below the next chord's root
+        const next = chord(JAZZ[(bar + 1) % JAZZ.length]);
+        let approach = 36 + next.root - 1;
+        if (approach < tone(item, 0, 2) - 6) approach += 12;
+        [tone(item, 0, 2), tone(item, 1, 2), tone(item, 2, 2), approach].forEach((midi, i) => ins.bass(ctx, out, t + i * beat, midi, beat * 0.9, 0.17, { type: "triangle", cutoff: 700 }));
+        for (const at of [beat + swung, beat * 3 + swung]) {
+          for (const index of [1, 2, 3]) ins.keys(ctx, out, t + at, tone(item, index, 3), beat * 0.6, 0.025);
+        }
+        [0, 2].forEach((at, slot) => {
+          if (chance(bar, slot) < 0.45) ins.piano(ctx, out, t + at * beat + (slot ? swung : 0), scale(item, 3 + Math.floor(chance(bar, slot, 14) * 4), 4, false), 0.05, 1.2);
+        });
+      },
+    },
+    hiphop: {
+      bpm: 90, chords: ["Am7", "Dm7", "Fmaj7", "E7"], key: 9, minor: true, gain: 0.81,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // Boom-bap: a heavy kick, the snare on two and four, swung hats, a deep bass and a moody keys loop
+        const swing = (i) => t + (i * beat) / 2 + (i % 2 ? beat * 0.1 : 0);
+        ins.kick(ctx, out, t, 0.36);
+        ins.kick(ctx, out, swing(3), 0.28);
+        ins.kick(ctx, out, t + beat * 2.5, 0.24);
+        ins.snare(ctx, out, t + beat, 0.1);
+        ins.snare(ctx, out, t + beat * 3, 0.1);
+        for (let i = 0; i < 8; i += 1) ins.hat(ctx, out, swing(i), i % 2 ? 0.02 : 0.035);
+        ins.bass(ctx, out, t, tone(item, 0, 1), beat * 1.4, 0.22);
+        ins.bass(ctx, out, swing(3), tone(item, 0, 1), beat * 0.6, 0.18);
+        ins.bass(ctx, out, t + beat * 2.5, tone(item, 2, 1), beat * 1.2, 0.16);
+        for (const index of [0, 1, 2, 3]) ins.keys(ctx, out, t, tone(item, index, 3), beat * 1.2, 0.025);
+        for (const index of [0, 1, 2]) ins.keys(ctx, out, swing(5), tone(item, index, 4), beat * 0.5, 0.018);
+      },
+    },
+    tropical: {
+      bpm: 96, chords: ["Am", "F", "C", "G"], key: 9, minor: true, gain: 1.14,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // A dembow beat (kick on every beat, the snare on the «a» of one and the «and» of two), marimba and a bright hook
+        const s16 = beat / 4;
+        for (let i = 0; i < 4; i += 1) ins.kick(ctx, out, t + i * beat, 0.3);
+        for (const at of [3, 6, 11, 14]) {
+          ins.rim(ctx, out, t + at * s16, 0.05);
+          ins.snare(ctx, out, t + at * s16, 0.045);
+        }
+        for (let i = 0; i < 8; i += 1) ins.shaker(ctx, out, t + (i * beat) / 2 + s16, 0.02);
+        for (let i = 0; i < 4; i += 1) for (const index of [0, 1, 2]) ins.marimba(ctx, out, t + (i + 0.5) * beat, tone(item, index, 4), 0.035);
+        [0, 3, 6, 10].forEach((at, slot) => {
+          if (chance(bar % 4, slot) < 0.7) ins.pluck(ctx, out, t + at * s16, scale(item, Math.floor(chance(bar % 4, slot, 9) * 6), 5, true), 0.045, { type: "square", decay: 0.18, cutoff: 2400 });
+        });
+        ins.bass(ctx, out, t, tone(item, 0, 2), beat * 0.7, 0.18);
+        ins.bass(ctx, out, t + s16 * 3, tone(item, 0, 2), beat * 0.4, 0.14);
+        ins.bass(ctx, out, t + beat * 2, tone(item, 0, 2), beat * 0.7, 0.18);
+        ins.bass(ctx, out, t + s16 * 11, tone(item, 2, 1), beat * 0.4, 0.14);
+      },
+    },
+    epic: {
+      bpm: 90, chords: ["Dm", "Bb", "F", "C"], key: 2, minor: true, gain: 1.02,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // A string ostinato in sixteenths, big drums, a brass-like swell and a cymbal rising into each phrase
+        for (let i = 0; i < 16; i += 1) ins.pluck(ctx, out, t + (i * beat) / 4, tone(item, [0, 0, 2, 0][i % 4], 3), i % 4 === 0 ? 0.07 : 0.045, { type: "sawtooth", decay: 0.14, cutoff: 1600 });
+        ins.pad(ctx, out, t, [tone(item, 0, 3), tone(item, 1, 3), tone(item, 2, 3), tone(item, 0, 4)], beat * 4, 0.035, { cutoff: 1100, attack: 0.8 });
+        const low = tone(item, 0, 1);
+        ins.tom(ctx, out, t, low, 0.32);
+        ins.tom(ctx, out, t + beat * 1.5, low + 7, 0.2);
+        ins.tom(ctx, out, t + beat * 2, low, 0.28);
+        ins.tom(ctx, out, t + beat * 3, low + 5, 0.22);
+        ins.tom(ctx, out, t + beat * 3.5, low + 3, 0.22);
+        ins.bass(ctx, out, t, low + 12, beat * 3.8, 0.16, { type: "sawtooth", cutoff: 300 });
+        if (bar % 4 === 3) ins.riser(ctx, out, t, beat * 4, 0.05);
+      },
+    },
+    suspense: {
+      bpm: 90, chords: ["Am", "Am", "Bb", "Am"], key: 9, minor: true, gain: 2.08,
+      bar({ ctx, out, t, beat, bar, item }) {
+        // A low drone, a ticking clock, a heartbeat and two high notes a half step apart
+        ins.pad(ctx, out, t, [tone(item, 0, 2), tone(item, 0, 3), tone(item, 2, 3)], beat * 4, 0.045, { cutoff: 500, attack: 1 });
+        for (let i = 0; i < 8; i += 1) ins.rim(ctx, out, t + (i * beat) / 2, i % 2 ? 0.03 : 0.045);
+        ins.kick(ctx, out, t, 0.28);
+        ins.kick(ctx, out, t + beat * 0.4, 0.18);
+        ins.kick(ctx, out, t + beat * 2, 0.24);
+        ins.kick(ctx, out, t + beat * 2.4, 0.15);
+        if (chance(bar, 0) < 0.6) {
+          const high = tone(item, 0, 5);
+          ins.bell(ctx, out, t + beat * (1 + Math.floor(chance(bar, 1) * 2)), high, 0.025, 1.6);
+          ins.bell(ctx, out, t + beat * 3, high + 1, 0.02, 1.4);
+        }
+        if (bar % 4 === 3) ins.riser(ctx, out, t, beat * 4, 0.03);
       },
     },
   };

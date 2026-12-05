@@ -1489,7 +1489,7 @@
               "maximum": 1
             },
             "style": {
-              "description": "The character of the sounds: technical (clean blips, the default), serious (low, muted), corporate (soft marimba and chimes), cheerful (bubbly, climbing notes), minimal (quiet taps), calm (airy notes and pads), cinematic (impacts and risers), elegant (bells, soft piano), retro (8-bit blips) or futuristic (chirps and laser glides). minimal, calm, cinematic and elegant have no typing sound unless typing is true.",
+              "description": "The character of the sounds: technical (clean blips, the default), serious (low, muted), corporate (soft marimba and chimes), cheerful (bubbly, climbing notes), minimal (quiet taps), calm (airy notes and pads), cinematic (impacts and risers), elegant (bells, soft piano), retro (8-bit blips), futuristic (chirps and laser glides), interface (soft app clicks and notification blips), glass (crystal clinks and chimes), wood (wooden knocks and kalimba), water (droplets and bubbles), industrial (metallic clanks and machine motors), typewriter (typewriter keys and its bell), alert (sharp beeps and sirens), space (sonar pings with echoes), cartoon (boings and slide whistles) or lofi (muffled keys and vinyl crackle). minimal, calm, cinematic, elegant, water, space, cartoon and lofi have no typing sound unless typing is true.",
               "enum": [
                 "technical",
                 "serious",
@@ -1500,7 +1500,17 @@
                 "cinematic",
                 "elegant",
                 "retro",
-                "futuristic"
+                "futuristic",
+                "interface",
+                "glass",
+                "wood",
+                "water",
+                "industrial",
+                "typewriter",
+                "alert",
+                "space",
+                "cartoon",
+                "lofi"
               ]
             },
             "typing": {
@@ -1516,7 +1526,7 @@
       "description": "Background music, composed in code (Web Audio): original loops, no audio files. Off by default. You can also use your own audio file, added in the editor (\"file:Name\"). It plays under the motion sounds in the editor (Play), the interactive page and the presentation (after a click on the sound button, looping across slides) and in the video, Reels and Story exports, fading in and out; SVG, GIF, PNG and PDF are silent. A track name turns it on at volume 0.4.",
       "oneOf": [
         {
-          "description": "slow (calm pads and bells), retro (8-bit chiptune), cheerful (bouncy plucks and glockenspiel), sad (minor piano and strings), tutorial (light electric piano, unobtrusive), news (urgent pulses, timpani and brass), piano (solo piano), electronic (pumping synths and arpeggio) or techno (four-on-the-floor and a squelchy synth line).",
+          "description": "slow (calm pads and bells), retro (8-bit chiptune), cheerful (bouncy plucks and glockenspiel), sad (minor piano and strings), tutorial (light electric piano, unobtrusive), news (urgent pulses, timpani and brass), piano (solo piano), electronic (pumping synths and arpeggio), techno (four-on-the-floor and a squelchy synth line), corporate (upbeat piano and claps), inspiring (a piano arpeggio that builds), ambient (slow pads and bells, no beat), lofi (a dusty swung beat and vinyl crackle), jazz (swing ride and walking bass), hiphop (a boom-bap beat), tropical (a dembow beat and marimba), epic (strings, big drums and risers), suspense (a drone or a ticking clock and a heartbeat).",
           "enum": [
             "slow",
             "retro",
@@ -1526,7 +1536,16 @@
             "news",
             "piano",
             "electronic",
-            "techno"
+            "techno",
+            "corporate",
+            "inspiring",
+            "ambient",
+            "lofi",
+            "jazz",
+            "hiphop",
+            "tropical",
+            "epic",
+            "suspense"
           ]
         },
         {
@@ -1543,7 +1562,7 @@
             "track": {
               "anyOf": [
                 {
-                  "description": "slow (calm pads and bells), retro (8-bit chiptune), cheerful (bouncy plucks and glockenspiel), sad (minor piano and strings), tutorial (light electric piano, unobtrusive), news (urgent pulses, timpani and brass), piano (solo piano), electronic (pumping synths and arpeggio) or techno (four-on-the-floor and a squelchy synth line).",
+                  "description": "slow (calm pads and bells), retro (8-bit chiptune), cheerful (bouncy plucks and glockenspiel), sad (minor piano and strings), tutorial (light electric piano, unobtrusive), news (urgent pulses, timpani and brass), piano (solo piano), electronic (pumping synths and arpeggio), techno (four-on-the-floor and a squelchy synth line), corporate (upbeat piano and claps), inspiring (a piano arpeggio that builds), ambient (slow pads and bells, no beat), lofi (a dusty swung beat and vinyl crackle), jazz (swing ride and walking bass), hiphop (a boom-bap beat), tropical (a dembow beat and marimba), epic (strings, big drums and risers), suspense (a drone or a ticking clock and a heartbeat).",
                   "enum": [
                     "slow",
                     "retro",
@@ -1553,7 +1572,16 @@
                     "news",
                     "piano",
                     "electronic",
-                    "techno"
+                    "techno",
+                    "corporate",
+                    "inspiring",
+                    "ambient",
+                    "lofi",
+                    "jazz",
+                    "hiphop",
+                    "tropical",
+                    "epic",
+                    "suspense"
                   ]
                 },
                 {

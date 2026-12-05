@@ -181,10 +181,10 @@ test("the engine plays every kind of sound and stays self-contained", () => {
   }
 });
 
-test("ten sound styles, each with a voice for every kind", () => {
-  assert.deepEqual(soundStyleIds, ["technical", "serious", "corporate", "cheerful", "minimal", "calm", "cinematic", "elegant", "retro", "futuristic"]);
+test("twenty sound styles, each with a voice for every kind", () => {
+  assert.deepEqual(soundStyleIds, ["technical", "serious", "corporate", "cheerful", "minimal", "calm", "cinematic", "elegant", "retro", "futuristic", "interface", "glass", "wood", "water", "industrial", "typewriter", "alert", "space", "cartoon", "lofi"]);
   for (const style of soundStyles) assert.ok(style.meaning && style.usage && typeof style.typing === "boolean", style.id);
-  assert.deepEqual(soundStyles.filter((style) => !style.typing).map((style) => style.id), ["minimal", "calm", "cinematic", "elegant"], "some styles do not type");
+  assert.deepEqual(soundStyles.filter((style) => !style.typing).map((style) => style.id), ["minimal", "calm", "cinematic", "elegant", "water", "space", "cartoon", "lofi"], "some styles do not type");
   const nodes = [{ id: "a", label: "A", animate: "reveal" }];
   assert.equal(soundTimeline({ ...base, nodes, sound: true }).style, "technical");
   assert.equal(soundTimeline({ ...base, nodes, sound: { style: "serious" } }).style, "serious");

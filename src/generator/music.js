@@ -18,6 +18,15 @@ export const musicTracks = [
   { id: "piano", bpm: 80, meaning: "Piano: a solo piano with a broken-chord accompaniment and a simple melody", usage: "Institutional messages, stories, emotional moments." },
   { id: "electronic", bpm: 112, meaning: "Electronic: a pumping synth pad, an arpeggio and a steady beat", usage: "Technology, innovation, data, product videos." },
   { id: "techno", bpm: 128, meaning: "Techno: four-on-the-floor kick, open hats and a squelchy synth line", usage: "Energetic reels, events, countdowns, fast montages." },
+  { id: "corporate", bpm: 104, meaning: "Corporate: an upbeat piano riff, a warm pad, claps and a light shaker", usage: "Company presentations, results, onboarding, institutional videos." },
+  { id: "inspiring", bpm: 110, meaning: "Inspiring: a piano arpeggio joined by strings and a beat that build over eight bars", usage: "Achievements, vision, campaigns, thank-you videos." },
+  { id: "ambient", bpm: 60, meaning: "Ambient: slow evolving pads and long-ringing bells, no beat", usage: "Waiting screens, wellbeing, backgrounds, long presentations." },
+  { id: "lofi", bpm: 82, meaning: "Lo-fi: a dusty swung beat, jazzy seventh chords and vinyl crackle", usage: "Study, relaxed explainers, informal videos." },
+  { id: "jazz", bpm: 120, meaning: "Jazz: a swing ride, a walking bass and soft piano chords", usage: "Events, culture, cafés, relaxed institutional videos." },
+  { id: "hiphop", bpm: 90, meaning: "Hip-hop: a boom-bap beat, a deep bass and a moody keys loop", usage: "Youth, urban and energetic social posts." },
+  { id: "tropical", bpm: 96, meaning: "Tropical: a dembow beat, marimba chords and a bright synth hook", usage: "Summer, parties, celebrations, Latin social posts." },
+  { id: "epic", bpm: 90, meaning: "Epic: a string ostinato, big drums, a brass-like swell and cymbal risers", usage: "Openings, big announcements, trailers, milestones." },
+  { id: "suspense", bpm: 90, meaning: "Suspense: a low drone, a ticking clock, a heartbeat and tense high notes", usage: "Security alerts, phishing warnings, mysteries, countdowns." },
 ];
 export const musicIds = musicTracks.map((track) => track.id);
 export const DEFAULT_MUSIC_VOLUME = 0.4;

@@ -1251,7 +1251,7 @@ async function removeFileTune(name) {
   else renderAll();
   toast(t("toast.musicRemoved", { name }));
 }
-/** The music menu: none, the nine tracks, the songs added in this browser, and add or remove. */
+/** The music menu: none, the built-in tracks, the songs added in this browser, and add or remove. */
 function musicChoices(spec) {
   const list = [["", t("music.none")], ...musicIds.map((id) => [id, t(`music.${id}`)])];
   for (const name of [...fileTunes.keys()].sort((a, b) => a.localeCompare(b))) list.push([`file:${name}`, t("music.file", { name })]);

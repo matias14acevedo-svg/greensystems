@@ -625,7 +625,506 @@ export function soundEngine() {
     },
   };
 
-  const styles = { technical, serious, corporate, cheerful, minimal, calm, cinematic, elegant, retro, futuristic };
+  // ── More building blocks for the styles below ──────────────────────────
+  /** Inharmonic partials struck once (glass, metal): `[ratio, share of the peak, share of the length]`. */
+  function struck(ctx, out, when, freq, peak, length, partials) {
+    for (const [ratio, amp, share] of partials) {
+      tone(ctx, envelope(ctx, out, when, peak * amp, 0.002, length * share), "sine", when, length * share + 0.02, freq * ratio);
+    }
+  }
+  const GLASS = [[1, 1, 1], [2.32, 0.5, 0.6], [4.25, 0.25, 0.35], [6.63, 0.12, 0.2]];
+  const METAL = [[1, 1, 1], [1.47, 0.6, 0.8], [2.09, 0.45, 0.6], [2.56, 0.3, 0.45], [3.9, 0.2, 0.3]];
+  /** A water drop or a bubble: a sine whose pitch jumps up as it fades. */
+  function drop(ctx, out, when, freq, peak, length = 0.12) {
+    tone(ctx, envelope(ctx, out, when, peak, 0.002, length), "sine", when, length, freq, freq * 2.4);
+  }
+  /** A wooden knock: a short falling tone with a tap of filtered noise. */
+  function knock(ctx, out, when, freq, peak, cue) {
+    tone(ctx, envelope(ctx, out, when, peak, 0.001, 0.07), "triangle", when, 0.08, freq, freq * 0.8);
+    noise(ctx, filter(ctx, envelope(ctx, out, when, peak * 0.4, 0.001, 0.02), "bandpass", freq * 2.2, 3), when, 0.03, cue.t * 17);
+  }
+  /** A typewriter key: a dry clack and a low thunk. */
+  function key(ctx, out, when, peak, cue) {
+    noise(ctx, filter(ctx, envelope(ctx, out, when, peak, 0.001, 0.03), "bandpass", 2400 * vary(cue, 0.25), 1.8), when, 0.04, cue.t * 13);
+    tone(ctx, envelope(ctx, out, when, peak * 0.6, 0.001, 0.04), "sine", when, 0.05, 140 * vary(cue, 0.1), 90);
+  }
+  /** Echoes: the same sound again, quieter each time (no feedback loop, so nothing keeps ringing). */
+  function echoes(when, count, gap, fall, each) {
+    for (let i = 0; i < count; i += 1) each(when + i * gap, fall ** i);
+  }
+  /** An old tape: a muffled note with a slow pitch wobble (lo-fi). */
+  function tape(ctx, out, type, when, length, freq, peak) {
+    return wobble(ctx, filter(ctx, envelope(ctx, out, when, peak, 0.01, length), "lowpass", 1600, 0.6), type, when, length, freq, freq, 5.5, freq * 0.006);
+  }
+  /** Vinyl dust: a few clicks of filtered noise spread over `length`, the same on every play. */
+  function crackle(ctx, out, when, length, peak, cue) {
+    const count = Math.max(2, Math.min(28, Math.round(length * 7)));
+    for (let i = 0; i < count; i += 1) {
+      const at = when + length * ((Math.sin(cue.t * 31.3 + i * 7.1) + 1) / 2);
+      noise(ctx, filter(ctx, envelope(ctx, out, at, peak * (0.5 + ((i * 37) % 10) / 20), 0.0008, 0.008), "highpass", 2500, 0.7), at, 0.012, i * 3.7 + cue.t);
+    }
+  }
+  const len = (cue, min, max, fallback) => Math.min(max, Math.max(min, cue.d || fallback));
+
+  // Interface: soft app clicks, notification blips and confirmation tones.
+  const interface_ = {
+    pop(ctx, out, when, cue, level) {
+      tone(ctx, envelope(ctx, out, when, 0.2 * level, 0.002, 0.07), "sine", when, 0.08, 700 * vary(cue, 0.08), 1100);
+      noise(ctx, filter(ctx, envelope(ctx, out, when, 0.05 * level, 0.001, 0.01), "highpass", 4000, 0.7), when, 0.02, cue.t * 3);
+    },
+    tick(ctx, out, when, cue, level) {
+      noise(ctx, filter(ctx, envelope(ctx, out, when, 0.07 * level, 0.001, 0.012), "highpass", 3800 * vary(cue, 0.2), 0.8), when, 0.02, cue.t * 11);
+      tone(ctx, envelope(ctx, out, when, 0.03 * level, 0.001, 0.01), "sine", when, 0.015, 2600 * vary(cue, 0.1));
+    },
+    soft(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.07 * level, 0.003, 0.06), "sine", when, 0.07, 1180 * vary(cue, 0.06)); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.15, 0.6, 0.35);
+      const band = filter(ctx, swell(ctx, out, when, length, 0.08 * level, 0.3), "bandpass", 1000, 0.9);
+      band.frequency.setValueAtTime(1000, when);
+      band.frequency.exponentialRampToValueAtTime(3500, when + length * 0.8);
+      noise(ctx, band, when, length, cue.t * 7);
+    },
+    pulse(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.3 * level, 0.003, 0.12), "sine", when, 0.14, 180, 110); },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.2, 1.4, 0.6);
+      tone(ctx, swell(ctx, out, when, length, 0.04 * level, 0.3), "sine", when, length, 500, 1000);
+      tone(ctx, envelope(ctx, out, when + length, 0.08 * level, 0.004, 0.14), "sine", when + length, 0.16, NOTE.E6);
+      tone(ctx, envelope(ctx, out, when + length + 0.08, 0.08 * level, 0.004, 0.2), "sine", when + length + 0.08, 0.22, NOTE.A5 * 2);
+    },
+    zip(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.08 * level, 0.003, 0.06), "sine", when, 0.07, 900, 1500); },
+    hum(ctx, out, when, cue, level) {
+      const pad = envelope(ctx, out, when, 0.04 * level, 0.08, 0.5);
+      wobble(ctx, pad, "sine", when, 0.6, 440, 440, 5, 4);
+      tone(ctx, pad, "sine", when, 0.6, 660);
+    },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      for (let i = 0; i < Math.min(40, Math.floor(length / 0.09)); i += 1) {
+        tone(ctx, envelope(ctx, out, when + i * 0.09, 0.025 * level, 0.001, 0.012), "sine", when + i * 0.09, 0.02, 2200 + (i % 3) * 180);
+      }
+    },
+    spark(ctx, out, when, cue, level) {
+      tone(ctx, envelope(ctx, out, when, 0.08 * level, 0.01, 0.25), "sine", when, 0.28, NOTE.C6);
+      tone(ctx, envelope(ctx, out, when + 0.1, 0.08 * level, 0.01, 0.35), "sine", when + 0.1, 0.38, NOTE.G6);
+    },
+    beep(ctx, out, when, cue, level) {
+      for (const offset of [0, 0.12]) tone(ctx, envelope(ctx, out, when + offset, 0.06 * level, 0.003, 0.06), "triangle", when + offset, 0.07, NOTE.A5);
+    },
+    whirr(ctx, out, when, cue, level) { wobble(ctx, swell(ctx, out, when, 0.7, 0.06 * level, 0.4), "sine", when, 0.7, 300, 600, 10, 30); },
+  };
+
+  // Glass: crystal clinks, glassy chimes and shimmering sweeps.
+  const glass = {
+    pop(ctx, out, when, cue, level) { struck(ctx, out, when, 1568 * vary(cue, 0.06), 0.11 * level, 0.45, GLASS); },
+    tick(ctx, out, when, cue, level) { struck(ctx, out, when, 3200 * vary(cue, 0.12), 0.03 * level, 0.06, GLASS.slice(0, 2)); },
+    soft(ctx, out, when, cue, level, step) { struck(ctx, out, when, climb(NOTE.C6, step), 0.045 * level, 0.3, GLASS); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 0.9, 0.5);
+      const band = filter(ctx, swell(ctx, out, when, length, 0.07 * level), "bandpass", 2500, 2);
+      band.frequency.setValueAtTime(2500, when);
+      band.frequency.exponentialRampToValueAtTime(6000, when + length * 0.8);
+      noise(ctx, band, when, length, cue.t * 7);
+      struck(ctx, out, when + length * 0.85, NOTE.C7, 0.03 * level, 0.5, GLASS);
+    },
+    pulse(ctx, out, when, cue, level) {
+      struck(ctx, out, when, NOTE.C5, 0.13 * level, 0.7, GLASS);
+      tone(ctx, envelope(ctx, out, when, 0.12 * level, 0.004, 0.2), "sine", when, 0.22, 130, 90);
+    },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.24, 1.4, 0.6);
+      spread(when, length, [NOTE.C6, NOTE.E6, NOTE.G6, NOTE.C7], (at, freq) => struck(ctx, out, at, freq, 0.04 * level, 0.35, GLASS));
+    },
+    zip(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.05 * level, 0.003, 0.1), "sine", when, 0.12, 1800, 4200); },
+    hum(ctx, out, when, cue, level) {
+      const pad = envelope(ctx, out, when, 0.04 * level, 0.3, 0.6);
+      wobble(ctx, pad, "sine", when, 0.95, NOTE.A5, NOTE.A5, 5, 6);
+      wobble(ctx, pad, "sine", when, 0.95, NOTE.E6, NOTE.E6, 5.5, 8);
+    },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      noise(ctx, filter(ctx, swell(ctx, out, when, length, 0.025 * level, 0.1), "bandpass", 5200, 3), when, length, cue.t * 5);
+      for (let i = 0; i < Math.floor(length / 0.3); i += 1) struck(ctx, out, when + 0.15 + i * 0.3, climb(NOTE.C6, i), 0.015 * level, 0.2, GLASS.slice(0, 2));
+    },
+    spark(ctx, out, when, cue, level) {
+      struck(ctx, out, when, NOTE.E6, 0.06 * level, 0.8, GLASS);
+      struck(ctx, out, when + 0.08, 1975.53, 0.05 * level, 0.9, GLASS);
+    },
+    beep(ctx, out, when, cue, level) {
+      for (const offset of [0, 0.11]) struck(ctx, out, when + offset, 1760, 0.045 * level, 0.12, GLASS.slice(0, 2));
+    },
+    whirr(ctx, out, when, cue, level) {
+      wobble(ctx, filter(ctx, swell(ctx, out, when, 0.7, 0.05 * level), "bandpass", 1200, 1), "triangle", when, 0.7, 400, 1200, 14, 30);
+    },
+  };
+
+  // Wood: wooden knocks, kalimba notes and a shaker.
+  const kalimba = (ctx, out, when, freq, peak, length = 0.45) => bar(ctx, out, when, freq, peak, length, 5.4);
+  const wood = {
+    pop(ctx, out, when, cue, level) {
+      knock(ctx, out, when, 700 * vary(cue, 0.1), 0.16 * level, cue);
+      kalimba(ctx, out, when + 0.01, NOTE.C5, 0.08 * level, 0.4);
+    },
+    tick(ctx, out, when, cue, level) { knock(ctx, out, when, 1400 * vary(cue, 0.15), 0.06 * level, cue); },
+    soft(ctx, out, when, cue, level, step) { kalimba(ctx, out, when, climb(NOTE.C5, step), 0.07 * level, 0.35); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 0.9, 0.5);
+      noise(ctx, filter(ctx, swell(ctx, out, when, length, 0.08 * level, 0.5), "highpass", 5000, 0.7), when, length, cue.t * 7);
+    },
+    pulse(ctx, out, when, cue, level) {
+      tone(ctx, envelope(ctx, out, when, 0.35 * level, 0.003, 0.25), "sine", when, 0.28, 160, 105);
+      knock(ctx, out, when, 300, 0.12 * level, cue);
+    },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.24, 1.4, 0.6);
+      spread(when, length, [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6], (at, freq) => kalimba(ctx, out, at, freq, 0.06 * level, 0.45));
+    },
+    zip(ctx, out, when, cue, level) {
+      [900, 1000, 1150].forEach((freq, index) => knock(ctx, out, when + index * 0.04, freq, 0.06 * level, cue));
+    },
+    hum(ctx, out, when, cue, level) {
+      const low = filter(ctx, envelope(ctx, out, when, 0.06 * level, 0.08, 0.6), "lowpass", 700, 0.7);
+      tone(ctx, low, "triangle", when, 0.75, NOTE.G3);
+      tone(ctx, low, "triangle", when, 0.75, 294);
+    },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      noise(ctx, filter(ctx, swell(ctx, out, when, length, 0.045 * level, 0.1), "bandpass", 1500, 1.2), when, length, cue.t * 5);
+    },
+    spark(ctx, out, when, cue, level) {
+      kalimba(ctx, out, when, NOTE.E6, 0.06 * level, 0.6);
+      kalimba(ctx, out, when + 0.09, NOTE.G6, 0.055 * level, 0.7);
+    },
+    beep(ctx, out, when, cue, level) {
+      for (const offset of [0, 0.11]) knock(ctx, out, when + offset, 1200, 0.07 * level, cue);
+    },
+    whirr(ctx, out, when, cue, level) {
+      // A wooden ratchet that speeds up
+      let at = when;
+      for (let i = 0; i < 9; i += 1) { knock(ctx, out, at, 800 + i * 40, 0.05 * level, cue); at += 0.11 - i * 0.009; }
+    },
+  };
+
+  // Water: droplets, bubbles and soft liquid swirls. No typing by default.
+  const water = {
+    pop(ctx, out, when, cue, level) { drop(ctx, out, when, 700 * vary(cue, 0.15), 0.2 * level, 0.12); },
+    tick(ctx, out, when, cue, level) { drop(ctx, out, when, 1500 * vary(cue, 0.2), 0.05 * level, 0.04); },
+    soft(ctx, out, when, cue, level) { drop(ctx, out, when, 1000 * vary(cue, 0.15), 0.09 * level, 0.08); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 1, 0.6);
+      const low = filter(ctx, swell(ctx, out, when, length, 0.1 * level, 0.5), "lowpass", 400, 0.8);
+      low.frequency.setValueAtTime(400, when);
+      low.frequency.exponentialRampToValueAtTime(1500, when + length * 0.7);
+      noise(ctx, low, when, length, cue.t * 7);
+      [0.3, 0.5, 0.7].forEach((share, index) => drop(ctx, out, when + length * share, 600 + index * 250, 0.05 * level, 0.08));
+    },
+    pulse(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.3 * level, 0.004, 0.25), "sine", when, 0.28, 120, 260); },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.2, 1.6, 0.6);
+      const count = Math.max(3, Math.min(20, Math.round(length / 0.08)));
+      for (let i = 0; i < count; i += 1) drop(ctx, out, when + (length * i) / count, 500 + (1000 * i) / count, 0.06 * level, 0.07);
+    },
+    zip(ctx, out, when, cue, level) { [0, 0.04, 0.08].forEach((offset, index) => drop(ctx, out, when + offset, 800 + index * 300, 0.07 * level, 0.06)); },
+    hum(ctx, out, when, cue, level) {
+      const low = filter(ctx, envelope(ctx, out, when, 0.07 * level, 0.15, 0.8), "lowpass", 500, 0.8);
+      wobble(ctx, low, "sine", when, 1, 110, 110, 3, 3);
+      wobble(ctx, low, "sine", when, 1, 165, 165, 2.4, 4);
+    },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      noise(ctx, filter(ctx, swell(ctx, out, when, length, 0.03 * level, 0.15), "bandpass", 900, 1), when, length, cue.t * 5);
+      for (let i = 0; i < Math.floor(length / 0.4); i += 1) drop(ctx, out, when + 0.2 + i * 0.4, 900 + (i % 3) * 200, 0.03 * level, 0.06);
+    },
+    spark(ctx, out, when, cue, level) {
+      drop(ctx, out, when, 1800, 0.08 * level, 0.1);
+      drop(ctx, out, when + 0.08, 2400, 0.07 * level, 0.1);
+    },
+    beep(ctx, out, when, cue, level) { for (const offset of [0, 0.12]) drop(ctx, out, when + offset, 1300, 0.07 * level, 0.07); },
+    whirr(ctx, out, when, cue, level) {
+      const band = filter(ctx, swell(ctx, out, when, 0.9, 0.08 * level, 0.5), "bandpass", 300, 2);
+      band.frequency.setValueAtTime(300, when);
+      band.frequency.exponentialRampToValueAtTime(1200, when + 0.9);
+      noise(ctx, band, when, 0.9, cue.t * 9);
+    },
+  };
+
+  // Industrial: metallic clanks, hydraulic hisses and machine motors, typing included.
+  const industrial = {
+    pop(ctx, out, when, cue, level) {
+      struck(ctx, out, when, 320 * vary(cue, 0.1), 0.14 * level, 0.35, METAL);
+      noise(ctx, filter(ctx, envelope(ctx, out, when, 0.08 * level, 0.001, 0.03), "bandpass", 3000, 1.2), when, 0.04, cue.t * 3);
+    },
+    tick(ctx, out, when, cue, level) { struck(ctx, out, when, 2200 * vary(cue, 0.15), 0.035 * level, 0.04, METAL.slice(0, 3)); },
+    soft(ctx, out, when, cue, level) { struck(ctx, out, when, 880 * vary(cue, 0.08), 0.05 * level, 0.15, METAL); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 1, 0.6);
+      const high = filter(ctx, swell(ctx, out, when, length, 0.1 * level, 0.15), "highpass", 3000, 0.7);
+      high.frequency.setValueAtTime(3000, when);
+      high.frequency.exponentialRampToValueAtTime(1500, when + length);
+      noise(ctx, high, when, length, cue.t * 7);
+    },
+    pulse(ctx, out, when, cue, level) {
+      tone(ctx, envelope(ctx, out, when, 0.45 * level, 0.004, 0.3), "sine", when, 0.32, 60, 35);
+      noise(ctx, filter(ctx, envelope(ctx, out, when, 0.12 * level, 0.002, 0.08), "lowpass", 300, 0.7), when, 0.1, cue.t * 3);
+      struck(ctx, out, when, 110, 0.05 * level, 0.5, METAL);
+    },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 1.8, 0.7);
+      tone(ctx, filter(ctx, swell(ctx, out, when, length, 0.06 * level, 0.3), "lowpass", 700, 4), "sawtooth", when, length, 90, 220);
+    },
+    zip(ctx, out, when, cue, level) {
+      noise(ctx, filter(ctx, envelope(ctx, out, when, 0.1 * level, 0.003, 0.11), "bandpass", 2000, 2), when, 0.14, cue.t * 13);
+    },
+    hum(ctx, out, when, cue, level) {
+      const low = filter(ctx, envelope(ctx, out, when, 0.08 * level, 0.03, 0.6), "lowpass", 400, 1.2);
+      tone(ctx, low, "sawtooth", when, 0.7, 50);
+      tone(ctx, low, "sawtooth", when, 0.7, 100.4);
+    },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      noise(ctx, filter(ctx, swell(ctx, out, when, length, 0.05 * level, 0.1), "bandpass", 3600, 5), when, length, cue.t * 5);
+    },
+    spark(ctx, out, when, cue, level) {
+      struck(ctx, out, when, 2600, 0.05 * level, 0.5, METAL);
+      for (const offset of [0.02, 0.07, 0.13]) noise(ctx, filter(ctx, envelope(ctx, out, when + offset, 0.06 * level, 0.001, 0.02), "highpass", 6000, 0.7), when + offset, 0.03, cue.t * 19 + offset);
+    },
+    beep(ctx, out, when, cue, level) {
+      for (const offset of [0, 0.16]) tone(ctx, filter(ctx, envelope(ctx, out, when + offset, 0.05 * level, 0.004, 0.1), "lowpass", 2500, 0.7), "square", when + offset, 0.12, 1000);
+    },
+    whirr(ctx, out, when, cue, level) {
+      const low = filter(ctx, swell(ctx, out, when, 0.9, 0.08 * level, 0.5), "lowpass", 300, 3);
+      low.frequency.setValueAtTime(300, when);
+      low.frequency.exponentialRampToValueAtTime(1100, when + 0.9);
+      tone(ctx, low, "sawtooth", when, 0.9, 40, 120);
+      noise(ctx, filter(ctx, swell(ctx, out, when, 0.9, 0.02 * level, 0.5), "lowpass", 900, 0.7), when, 0.9, cue.t * 9);
+    },
+  };
+
+  // Typewriter: keys, a carriage bell and paper, typing included.
+  const typewriter = {
+    pop(ctx, out, when, cue, level) {
+      key(ctx, out, when, 0.25 * level, cue);
+      tone(ctx, envelope(ctx, out, when, 0.12 * level, 0.002, 0.06), "sine", when, 0.07, 220, 160);
+    },
+    tick(ctx, out, when, cue, level) { key(ctx, out, when, 0.15 * level, cue); },
+    soft(ctx, out, when, cue, level) { key(ctx, out, when, 0.08 * level, cue); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 0.9, 0.5);
+      const band = filter(ctx, swell(ctx, out, when, length, 0.09 * level, 0.4), "bandpass", 1200, 0.9);
+      band.frequency.setValueAtTime(1200, when);
+      band.frequency.exponentialRampToValueAtTime(2400, when + length);
+      noise(ctx, band, when, length, cue.t * 7);
+    },
+    pulse(ctx, out, when, cue, level) {
+      tone(ctx, envelope(ctx, out, when, 0.35 * level, 0.003, 0.2), "sine", when, 0.22, 110, 70);
+      key(ctx, out, when, 0.15 * level, cue);
+    },
+    sweep(ctx, out, when, cue, level) {
+      // The carriage return: a ratchet, then the bell
+      const length = len(cue, 0.25, 1.6, 0.6);
+      const count = Math.min(30, Math.floor(length / 0.04));
+      for (let i = 0; i < count; i += 1) noise(ctx, filter(ctx, envelope(ctx, out, when + i * 0.04, 0.04 * level, 0.001, 0.012), "bandpass", 3200, 2), when + i * 0.04, 0.02, cue.t * 3 + i);
+      chime(ctx, out, when + length, 2093, 0.06 * level, 0.9);
+    },
+    zip(ctx, out, when, cue, level) { noise(ctx, filter(ctx, swell(ctx, out, when, 0.16, 0.07 * level, 0.3), "highpass", 2000, 0.7), when, 0.16, cue.t * 13); },
+    hum(ctx, out, when, cue, level) { tone(ctx, filter(ctx, envelope(ctx, out, when, 0.05 * level, 0.05, 0.5), "lowpass", 300, 1), "sawtooth", when, 0.6, 60); },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      const strokes = ctx.createGain();
+      strokes.gain.value = 0.6;
+      strokes.connect(swell(ctx, out, when, length, 0.055 * level, 0.08));
+      const lfo = ctx.createOscillator();
+      const depth = ctx.createGain();
+      lfo.frequency.value = 9;
+      depth.gain.value = 0.4;
+      lfo.connect(depth);
+      depth.connect(strokes.gain);
+      lfo.start(when);
+      lfo.stop(when + length + 0.1);
+      noise(ctx, filter(ctx, strokes, "bandpass", 2800, 1.4), when, length, cue.t * 5);
+    },
+    spark(ctx, out, when, cue, level) { chime(ctx, out, when, 2093, 0.07 * level, 1.1); },
+    beep(ctx, out, when, cue, level) { for (const offset of [0, 0.09]) key(ctx, out, when + offset, 0.12 * level, cue); },
+    whirr(ctx, out, when, cue, level) {
+      const low = filter(ctx, swell(ctx, out, when, 0.7, 0.07 * level, 0.5), "lowpass", 800, 0.8);
+      low.frequency.setValueAtTime(800, when);
+      low.frequency.exponentialRampToValueAtTime(1600, when + 0.7);
+      noise(ctx, low, when, 0.7, cue.t * 9);
+      for (let i = 0; i < 6; i += 1) noise(ctx, filter(ctx, envelope(ctx, out, when + i * 0.1, 0.03 * level, 0.001, 0.01), "bandpass", 3000, 2), when + i * 0.1, 0.02, cue.t + i);
+    },
+  };
+
+  // Alert: sharp beeps, siren sweeps and warning tones, typing included (like a telex).
+  const alert = {
+    pop(ctx, out, when, cue, level) {
+      tone(ctx, filter(ctx, envelope(ctx, out, when, 0.07 * level, 0.002, 0.08), "lowpass", 3000, 0.7), "square", when, 0.1, 880);
+      tone(ctx, envelope(ctx, out, when, 0.05 * level, 0.002, 0.08), "sine", when, 0.1, 1760);
+    },
+    tick(ctx, out, when, cue, level) { tone(ctx, filter(ctx, envelope(ctx, out, when, 0.03 * level, 0.001, 0.012), "lowpass", 4000, 0.7), "square", when, 0.02, 2000 * vary(cue, 0.05)); },
+    soft(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.06 * level, 0.003, 0.06), "sine", when, 0.07, 1320); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 1, 0.5);
+      tone(ctx, swell(ctx, out, when, length, 0.06 * level, 0.6), "triangle", when, length, 600, 1200);
+      noise(ctx, filter(ctx, swell(ctx, out, when, length, 0.03 * level, 0.6), "bandpass", 1500, 0.8), when, length, cue.t * 7);
+    },
+    pulse(ctx, out, when, cue, level) { tone(ctx, filter(ctx, envelope(ctx, out, when, 0.16 * level, 0.004, 0.22), "lowpass", 500, 0.8), "square", when, 0.25, 110); },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 1.8, 0.7);
+      const low = filter(ctx, swell(ctx, out, when, length, 0.06 * level, 0.3), "lowpass", 600, 1);
+      low.frequency.setValueAtTime(600, when);
+      low.frequency.exponentialRampToValueAtTime(2400, when + length);
+      tone(ctx, low, "sawtooth", when, length, 300, 900);
+    },
+    zip(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.07 * level, 0.003, 0.1), "sine", when, 0.12, 1400, 700); },
+    hum(ctx, out, when, cue, level) {
+      const low = filter(ctx, envelope(ctx, out, when, 0.05 * level, 0.02, 0.55), "lowpass", 900, 0.8);
+      tone(ctx, low, "square", when, 0.6, 220);
+      tone(ctx, low, "square", when, 0.6, 233);
+    },
+    trace(ctx, out, when, cue, level) {
+      // A radar scanning: a quiet blip every quarter second
+      const length = len(cue, 0.3, 4, 1);
+      for (let i = 0; i < Math.floor(length / 0.25) + 1; i += 1) tone(ctx, envelope(ctx, out, when + i * 0.25, 0.025 * level, 0.003, 0.05), "sine", when + i * 0.25, 0.06, 2200);
+    },
+    spark(ctx, out, when, cue, level) {
+      tone(ctx, envelope(ctx, out, when, 0.08 * level, 0.003, 0.18), "sine", when, 0.2, 1760);
+      tone(ctx, envelope(ctx, out, when + 0.15, 0.08 * level, 0.003, 0.3), "sine", when + 0.15, 0.32, 1318.51);
+    },
+    beep(ctx, out, when, cue, level) {
+      for (const offset of [0, 0.1, 0.2]) tone(ctx, filter(ctx, envelope(ctx, out, when + offset, 0.05 * level, 0.002, 0.05), "lowpass", 3000, 0.7), "square", when + offset, 0.06, 1000);
+    },
+    whirr(ctx, out, when, cue, level) { wobble(ctx, swell(ctx, out, when, 0.9, 0.06 * level, 0.3), "sine", when, 0.9, 700, 700, 6, 200); },
+  };
+
+  // Space: sonar pings with echoes, wide drones and slow shimmers. No typing by default.
+  const space = {
+    pop(ctx, out, when, cue, level) {
+      echoes(when, 3, 0.18, 0.45, (at, fall) => tone(ctx, envelope(ctx, out, at, 0.12 * level * fall, 0.004, 0.45), "sine", at, 0.5, 1200 * vary(cue, 0.05)));
+    },
+    tick(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.03 * level, 0.001, 0.04), "sine", when, 0.05, 2400 * vary(cue, 0.1)); },
+    soft(ctx, out, when, cue, level) {
+      echoes(when, 2, 0.16, 0.4, (at, fall) => tone(ctx, envelope(ctx, out, at, 0.06 * level * fall, 0.004, 0.25), "sine", at, 0.28, 900));
+    },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.4, 1.2, 0.8);
+      const low = filter(ctx, swell(ctx, out, when, length, 0.1 * level, 0.6), "lowpass", 200, 0.7);
+      low.frequency.setValueAtTime(200, when);
+      low.frequency.exponentialRampToValueAtTime(1200, when + length * 0.7);
+      noise(ctx, low, when, length, cue.t * 7);
+      tone(ctx, swell(ctx, out, when, length, 0.08 * level, 0.6), "sine", when, length, 50);
+    },
+    pulse(ctx, out, when, cue, level) {
+      echoes(when, 2, 0.3, 0.35, (at, fall) => tone(ctx, envelope(ctx, out, at, 0.45 * level * fall, 0.005, 0.55), "sine", at, 0.6, 70, 40));
+    },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 2, 0.8);
+      tone(ctx, swell(ctx, out, when, length, 0.05 * level, 0.5), "sine", when, length, 300, 1200);
+      tone(ctx, swell(ctx, out, when, length, 0.02 * level, 0.5), "triangle", when, length, 600, 2400);
+    },
+    zip(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.06 * level, 0.003, 0.1), "sine", when, 0.12, 2000, 600); },
+    hum(ctx, out, when, cue, level) {
+      const low = filter(ctx, envelope(ctx, out, when, 0.07 * level, 0.25, 1), "lowpass", 300, 0.8);
+      tone(ctx, low, "sawtooth", when, 1.3, 55);
+      tone(ctx, low, "sawtooth", when, 1.3, 55.7);
+    },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      const band = filter(ctx, swell(ctx, out, when, length, 0.035 * level, 0.15), "bandpass", 2400, 4);
+      band.frequency.setValueAtTime(2400, when);
+      band.frequency.exponentialRampToValueAtTime(3600, when + length);
+      noise(ctx, band, when, length, cue.t * 5);
+    },
+    spark(ctx, out, when, cue, level) {
+      echoes(when, 3, 0.2, 0.45, (at, fall) => chime(ctx, out, at, 1760, 0.05 * level * fall, 0.7));
+    },
+    beep(ctx, out, when, cue, level) {
+      for (const offset of [0, 0.16]) echoes(when + offset, 2, 0.08, 0.35, (at, fall) => tone(ctx, envelope(ctx, out, at, 0.05 * level * fall, 0.003, 0.06), "sine", at, 0.07, 1320));
+    },
+    whirr(ctx, out, when, cue, level) {
+      wobble(ctx, filter(ctx, swell(ctx, out, when, 1, 0.06 * level, 0.5), "lowpass", 600, 1), "sawtooth", when, 1, 80, 160, 4, 6);
+    },
+  };
+
+  // Cartoon: boings, slide whistles, squeaks and pops. No typing by default.
+  const cartoon = {
+    pop(ctx, out, when, cue, level) {
+      tone(ctx, envelope(ctx, out, when, 0.22 * level, 0.002, 0.06), "sine", when, 0.07, 300, 1400);
+      noise(ctx, filter(ctx, envelope(ctx, out, when, 0.06 * level, 0.001, 0.015), "bandpass", 2000, 1), when, 0.02, cue.t * 3);
+    },
+    tick(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.04 * level, 0.001, 0.02), "sine", when, 0.025, 2500 * vary(cue, 0.1), 3200); },
+    soft(ctx, out, when, cue, level, step) { tone(ctx, envelope(ctx, out, when, 0.07 * level, 0.002, 0.09), "triangle", when, 0.1, climb(NOTE.C6, step)); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 1, 0.5);
+      wobble(ctx, swell(ctx, out, when, length, 0.06 * level, 0.4), "sine", when, length, 400, 1600, 7, 25);
+    },
+    pulse(ctx, out, when, cue, level) { wobble(ctx, envelope(ctx, out, when, 0.25 * level, 0.004, 0.4), "sine", when, 0.42, 150, 300, 12, 40); },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.25, 1.6, 0.6);
+      wobble(ctx, swell(ctx, out, when, length, 0.06 * level, 0.3), "sine", when, length, 500, 2000, 6, 30);
+    },
+    zip(ctx, out, when, cue, level) { tone(ctx, envelope(ctx, out, when, 0.07 * level, 0.003, 0.09), "triangle", when, 0.1, 600, 2400); },
+    hum(ctx, out, when, cue, level) {
+      wobble(ctx, filter(ctx, envelope(ctx, out, when, 0.06 * level, 0.03, 0.5), "bandpass", 900, 1.5), "sawtooth", when, 0.55, 220, 220, 6, 5);
+    },
+    trace(ctx, out, when, cue, level) {
+      // A scribble: short slides up and down
+      const length = len(cue, 0.3, 4, 1);
+      for (let i = 0; i < Math.min(26, Math.floor(length / 0.15)); i += 1) {
+        const up = i % 2 === 0;
+        tone(ctx, envelope(ctx, out, when + i * 0.15, 0.025 * level, 0.01, 0.1), "sine", when + i * 0.15, 0.13, up ? 700 : 1100, up ? 1100 : 700);
+      }
+    },
+    spark(ctx, out, when, cue, level) {
+      [NOTE.C6, NOTE.E6, NOTE.G6].forEach((freq, index) => tone(ctx, envelope(ctx, out, when + index * 0.05, 0.06 * level, 0.002, 0.15), "triangle", when + index * 0.05, 0.17, freq * 2));
+    },
+    beep(ctx, out, when, cue, level) {
+      for (const offset of [0, 0.15]) tone(ctx, filter(ctx, envelope(ctx, out, when + offset, 0.07 * level, 0.005, 0.1), "lowpass", 1500, 1), "square", when + offset, 0.12, 330);
+    },
+    whirr(ctx, out, when, cue, level) { wobble(ctx, swell(ctx, out, when, 0.8, 0.06 * level, 0.6), "triangle", when, 0.8, 200, 700, 18, 40); },
+  };
+
+  // Lo-fi: muffled keys, warm detuned notes and vinyl crackle. No typing by default.
+  const lofi = {
+    pop(ctx, out, when, cue, level) {
+      tape(ctx, out, "triangle", when, 0.4, NOTE.E5 * vary(cue, 0.02), 0.14 * level);
+      crackle(ctx, out, when, 0.15, 0.04 * level, cue);
+    },
+    tick(ctx, out, when, cue, level) { noise(ctx, filter(ctx, envelope(ctx, out, when, 0.07 * level, 0.001, 0.02), "lowpass", 1500, 0.7), when, 0.03, cue.t * 11); },
+    soft(ctx, out, when, cue, level, step) { tape(ctx, out, "triangle", when, 0.25, climb(NOTE.C5, step), 0.06 * level); },
+    whoosh(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 1, 0.6);
+      const low = filter(ctx, swell(ctx, out, when, length, 0.09 * level, 0.5), "lowpass", 300, 0.6);
+      low.frequency.setValueAtTime(300, when);
+      low.frequency.exponentialRampToValueAtTime(1100, when + length * 0.7);
+      noise(ctx, low, when, length, cue.t * 7);
+      crackle(ctx, out, when, length, 0.03 * level, cue);
+    },
+    pulse(ctx, out, when, cue, level) { tone(ctx, filter(ctx, envelope(ctx, out, when, 0.4 * level, 0.004, 0.25), "lowpass", 400, 0.7), "sine", when, 0.28, 90, 50); },
+    sweep(ctx, out, when, cue, level) {
+      const length = len(cue, 0.24, 1.4, 0.6);
+      spread(when, length, [NOTE.C5, NOTE.E5, NOTE.G5, 987.77], (at, freq) => tape(ctx, out, "triangle", at, 0.4, freq, 0.06 * level));
+    },
+    zip(ctx, out, when, cue, level) { tone(ctx, filter(ctx, envelope(ctx, out, when, 0.06 * level, 0.004, 0.1), "lowpass", 1600, 0.6), "sine", when, 0.12, 600, 900); },
+    hum(ctx, out, when, cue, level) {
+      for (const freq of [NOTE.C4, NOTE.E4, 493.88]) tape(ctx, out, "sine", when, 0.9, freq, 0.035 * level);
+      crackle(ctx, out, when, 0.9, 0.025 * level, cue);
+    },
+    trace(ctx, out, when, cue, level) {
+      const length = len(cue, 0.3, 4, 1);
+      noise(ctx, filter(ctx, swell(ctx, out, when, length, 0.02 * level, 0.15), "lowpass", 1200, 0.6), when, length, cue.t * 5);
+      crackle(ctx, out, when, length, 0.045 * level, cue);
+    },
+    spark(ctx, out, when, cue, level) {
+      tape(ctx, out, "sine", when, 0.6, NOTE.E6, 0.06 * level);
+      tape(ctx, out, "sine", when + 0.06, 0.6, 1975.53, 0.04 * level);
+    },
+    beep(ctx, out, when, cue, level) { for (const offset of [0, 0.14]) tape(ctx, out, "triangle", when + offset, 0.12, NOTE.G5, 0.06 * level); },
+    whirr(ctx, out, when, cue, level) {
+      wobble(ctx, filter(ctx, swell(ctx, out, when, 0.8, 0.06 * level, 0.5), "lowpass", 500, 0.8), "sawtooth", when, 0.8, 60, 140, 5, 4);
+      crackle(ctx, out, when, 0.8, 0.025 * level, cue);
+    },
+  };
+
+  const styles = { technical, serious, corporate, cheerful, minimal, calm, cinematic, elegant, retro, futuristic, interface: interface_, glass, wood, water, industrial, typewriter, alert, space, cartoon, lofi };
 
   // Loudness balance, from measuring every sound (its loudest 50 ms, rendered
   // offline): the gain brings each style near the technical one (minimal stays
@@ -642,6 +1141,16 @@ export function soundEngine() {
     elegant: { gain: 1.36, trim: { trace: 1.6 } },
     retro: { gain: 1.78, trim: { trace: 1.2 } },
     futuristic: { gain: 1.58, trim: { tick: 1.3 } },
+    interface: { gain: 1, trim: { tick: 1.3, whoosh: 1.2, trace: 3, beep: 1.2 } },
+    glass: { gain: 1.52, trim: {} },
+    wood: { gain: 0.93, trim: { trace: 1.5, whirr: 1.2 } },
+    water: { gain: 1.64, trim: { whirr: 1.6 } },
+    industrial: { gain: 1, trim: { zip: 2.6, trace: 1.6 } },
+    typewriter: { gain: 1.61, trim: {} },
+    alert: { gain: 1.23, trim: { tick: 1.6, trace: 1.1 } },
+    space: { gain: 1.15, trim: { tick: 1.3, trace: 1.8 } },
+    cartoon: { gain: 1.25, trim: { tick: 1.3, hum: 1.3 } },
+    lofi: { gain: 1.19, trim: { tick: 3, whoosh: 1.2, trace: 1.6 } },
   };
 
   /**

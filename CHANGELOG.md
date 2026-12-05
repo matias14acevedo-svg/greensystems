@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Added
+
+- **Ten more sound styles** (twenty in all): `interface` (soft app clicks, notification blips, confirmation tones), `glass` (crystal clinks and chimes), `wood` (wooden knocks, kalimba, a shaker), `water` (droplets, bubbles, liquid swirls), `industrial` (metallic clanks, hydraulic hisses, machine motors), `typewriter` (keys, the carriage return and its bell), `alert` (sharp beeps, sirens, warning tones), `space` (sonar pings with echoes, wide drones), `cartoon` (boings, slide whistles, squeaks) and `lofi` (muffled keys, vinyl crackle). `water`, `space`, `cartoon` and `lofi` leave typing silent unless `"typing": true`. Like the others they are made in code, with a voice for each of the twelve sounds, and levelled to the same loudness as the technical style.
+- **Nine more background tracks** (eighteen in all), composed in code and levelled to the same loudness: `corporate` (an upbeat piano riff, claps), `inspiring` (a piano arpeggio that builds over eight bars), `ambient` (slow pads and bells, no beat), `lofi` (a dusty swung beat, seventh chords, vinyl crackle), `jazz` (a swing ride, a walking bass), `hiphop` (a boom-bap beat), `tropical` (a dembow beat, marimba), `epic` (a string ostinato, big drums, risers) and `suspense` (a drone, a ticking clock, a heartbeat).
+
 ### Fixed
 
 - **Video sound on iPhone and iPad (Safari)**: the video, Reels and Story exports start their sound inside the tap that exports, since Safari keeps a page silent otherwise and the recording came out mute. The AAC track keeps the standard AAC-LC description and bare frames whatever the browser's encoder hands over, so iPhone's player plays it, and the descriptor carries the track id. Play, the samples, the exports and the interactive page's sound button ask for a playback audio session, so they sound with the ring switch on silent. If a browser still gives no sound to record, the editor says so instead of a plain “Video ready”.

@@ -11,8 +11,8 @@ import { documentKeys, pageSpec } from "../src/generator/pages.js";
 
 const base = { title: "Music", width: 600, height: 300, nodes: [{ id: "a", label: "A" }] };
 
-test("nine tracks: slow, 8-bit, cheerful, sad, tutorial, news, piano, electronic and techno", () => {
-  assert.deepEqual(musicIds, ["slow", "retro", "cheerful", "sad", "tutorial", "news", "piano", "electronic", "techno"]);
+test("eighteen tracks: the first nine and corporate, inspiring, ambient, lo-fi, jazz, hip-hop, tropical, epic and suspense", () => {
+  assert.deepEqual(musicIds, ["slow", "retro", "cheerful", "sad", "tutorial", "news", "piano", "electronic", "techno", "corporate", "inspiring", "ambient", "lofi", "jazz", "hiphop", "tropical", "epic", "suspense"]);
   for (const track of musicTracks) {
     assert.ok(track.meaning && track.usage, track.id);
     assert.ok(track.bpm >= 40 && track.bpm <= 180, track.id);

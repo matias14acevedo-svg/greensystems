@@ -41,6 +41,16 @@ export const soundStyles = [
   { id: "elegant", typing: false, meaning: "Bells and soft piano-like notes", usage: "Institutional messages, awards, invitations." },
   { id: "retro", typing: true, meaning: "Square-wave blips like an old 8-bit console", usage: "Games, nostalgia, playful technical posts." },
   { id: "futuristic", typing: true, meaning: "Chirps, laser glides and warbling drones", usage: "Innovation, AI, data and science fiction." },
+  { id: "interface", typing: true, meaning: "Soft app clicks, notification blips and confirmation tones", usage: "Product demos, tutorials, apps and screens." },
+  { id: "glass", typing: true, meaning: "Crystal clinks, glassy chimes and shimmering sweeps", usage: "Clean modern brands, premium products, design showcases." },
+  { id: "wood", typing: true, meaning: "Wooden knocks, kalimba notes and a shaker", usage: "Nature, sustainability, education, community." },
+  { id: "water", typing: false, meaning: "Droplets, bubbles and soft liquid swirls", usage: "Wellbeing, health, environment, calm messages." },
+  { id: "industrial", typing: true, meaning: "Metallic clanks, hydraulic hisses and machine motors", usage: "Construction, engineering, manufacturing, logistics, safety." },
+  { id: "typewriter", typing: true, meaning: "Typewriter keys, a carriage return and its bell, paper", usage: "Documents, news, letters, stories, editorial posts." },
+  { id: "alert", typing: true, meaning: "Sharp beeps, siren sweeps and warning tones", usage: "Incidents, outages, security alerts, urgent notices." },
+  { id: "space", typing: false, meaning: "Sonar pings with echoes, wide drones and slow shimmers", usage: "Science, space, data, vision and mission statements." },
+  { id: "cartoon", typing: false, meaning: "Boings, slide whistles, squeaks and pops", usage: "Kids, games, humour, playful informal posts." },
+  { id: "lofi", typing: false, meaning: "Muffled keys, warm detuned notes and vinyl crackle", usage: "Study, relaxed explainers, culture, informal stories." },
 ];
 export const soundStyleIds = soundStyles.map((style) => style.id);
 export const DEFAULT_STYLE = "technical";

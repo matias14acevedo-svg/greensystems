@@ -368,6 +368,16 @@ renderDiagram({ ...spec, theme });
 | `elegant` | Bells and soft piano-like notes | no | Institutional messages, awards, invitations |
 | `retro` | Square-wave blips like an old 8-bit console | yes | Games, nostalgia, playful technical posts |
 | `futuristic` | Chirps, laser glides and warbling drones | yes | Innovation, AI, data, science fiction |
+| `interface` | Soft app clicks, notification blips and confirmation tones | yes | Product demos, tutorials, apps and screens |
+| `glass` | Crystal clinks, glassy chimes and shimmering sweeps | yes | Clean modern brands, premium products, design showcases |
+| `wood` | Wooden knocks, kalimba notes and a shaker | yes | Nature, sustainability, education, community |
+| `water` | Droplets, bubbles and soft liquid swirls | no | Wellbeing, health, environment, calm messages |
+| `industrial` | Metallic clanks, hydraulic hisses and machine motors | yes | Construction, engineering, manufacturing, logistics, safety |
+| `typewriter` | Typewriter keys, a carriage return and its bell, paper | yes | Documents, news, letters, stories, editorial posts |
+| `alert` | Sharp beeps, siren sweeps and warning tones | yes | Incidents, outages, security alerts, urgent notices |
+| `space` | Sonar pings with echoes, wide drones and slow shimmers | no | Science, space, data, vision and mission statements |
+| `cartoon` | Boings, slide whistles, squeaks and pops | no | Kids, games, humour, playful informal posts |
+| `lofi` | Muffled keys, warm detuned notes and vinyl crackle | no | Study, relaxed explainers, culture, informal stories |
 
 Typing is the `tick` of letters typed one by one and of terminal lines. Styles marked "no" leave it silent; `"typing": false` silences it in any style and `"typing": true` brings it back in any style: `{ "style": "elegant", "typing": true }`.
 
@@ -403,6 +413,15 @@ Typing is the `tick` of letters typed one by one and of terminal lines. Styles m
 | `piano` | 80 | solo piano: broken chords and a simple melody | institutional messages, stories |
 | `electronic` | 112 | pumping synth pad, arpeggio, steady beat | technology, innovation, product videos |
 | `techno` | 128 | four-on-the-floor kick, open hats, a squelchy synth line | energetic reels, events, countdowns |
+| `corporate` | 104 | an upbeat piano riff, a warm pad, claps and a light shaker | company presentations, results, onboarding |
+| `inspiring` | 110 | a piano arpeggio joined by strings and a beat that build over eight bars | achievements, vision, campaigns, thank-you videos |
+| `ambient` | 60 | slow evolving pads and long-ringing bells, no beat | waiting screens, wellbeing, long presentations |
+| `lofi` | 82 | a dusty swung beat, jazzy seventh chords and vinyl crackle | study, relaxed explainers, informal videos |
+| `jazz` | 120 | a swing ride, a walking bass and soft piano chords | events, culture, relaxed institutional videos |
+| `hiphop` | 90 | a boom-bap beat, a deep bass and a moody keys loop | youth, urban and energetic social posts |
+| `tropical` | 96 | a dembow beat, marimba chords and a bright synth hook | summer, parties, Latin social posts |
+| `epic` | 90 | a string ostinato, big drums, a brass-like swell and cymbal risers | openings, big announcements, milestones |
+| `suspense` | 90 | a low drone, a ticking clock, a heartbeat and tense high notes | security alerts, phishing warnings, countdowns |
 
 - The tracks are levelled to the same loudness; it fades in, and fades out at the end of a video or of Play.
 - It plays in the editor's Play, in the video, Reels and Story exports (mixed with the motion sounds into the audio track), and in the interactive page and presentation after the reader turns sound on (button or `S`), looping across slides. SVG, PNG, GIF and PDF are silent.

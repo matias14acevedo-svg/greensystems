@@ -67,7 +67,7 @@ All optional, and ignored by the static outputs.
 | `presentation.loop` | diagram | Return to the first slide after the last. |
 | `presentation.autoplay` | diagram | Seconds per slide, 2 or more. |
 | `theme` | diagram | Custom palette. The page around the diagram — top bar, presentation bar, panels and menus — takes the same colours. |
-| `music` | diagram | A track name (`slow`, `retro`, `cheerful`, `sad`, `tutorial`, `news`, `piano`, `electronic`, `techno`) or `{ "track": "piano", "volume": 0.4 }`: background music composed in code (see [generator](generator.md#background-music)); off until the reader turns sound on. |
+| `music` | diagram | A track name (`slow`, `retro`, `cheerful`, `sad`, `tutorial`, `news`, `piano`, `electronic`, `techno`, `corporate`, `inspiring`, `ambient`, `lofi`, `jazz`, `hiphop`, `tropical`, `epic`, `suspense`) or `{ "track": "piano", "volume": 0.4 }`: background music composed in code (see [generator](generator.md#background-music)); off until the reader turns sound on. |
 | `sound` | diagram | `true` or `{ "volume": 0.5, "style": "corporate" }`: synthesized motion sounds (see [generator](generator.md#motion-sounds)); off until the reader turns them on. `"sound": false` on a node or edge keeps it silent. |
 | `presentation.animate` | diagram | `false`: slides change without camera moves and nothing in the diagram moves. The sparkles button in the presentation bar, or `A`, turns animations on or off. |
 | `lang` | diagram | `en` or `es` for the page controls. |
